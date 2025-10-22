@@ -1,12 +1,9 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import * as dat from 'lil-gui'
 
 /**
  * Base
  */
-// Debug
-const gui = new dat.GUI()
 
 // Canvas
 const canvas = document.querySelector('canvas.webgl')
@@ -24,7 +21,6 @@ const textureLoader = new THREE.TextureLoader()
  */
 // Ambient light
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.5)
-gui.add(ambientLight, 'intensity').min(0).max(1).step(0.001)
 scene.add(ambientLight)
 
 // Directional light
@@ -42,10 +38,6 @@ directionalLight.shadow.camera.right = 2
 directionalLight.shadow.camera.bottom = -2
 directionalLight.shadow.camera.left = -2
 
-gui.add(directionalLight, 'intensity').min(0).max(1).step(0.001)
-gui.add(directionalLight.position, 'x').min(- 5).max(5).step(0.001)
-gui.add(directionalLight.position, 'y').min(- 5).max(5).step(0.001)
-gui.add(directionalLight.position, 'z').min(- 5).max(5).step(0.001)
 scene.add(directionalLight)
 
 // SpotLight
@@ -76,28 +68,26 @@ scene.add(pointLight)
 const material = new THREE.MeshStandardMaterial()
 material.color = new THREE.Color(0x808080) // Gray color
 material.roughness = 0.7
-gui.add(material, 'metalness').min(0).max(1).step(0.001)
-gui.add(material, 'roughness').min(0).max(1).step(0.001)
 
 /**
  * Objects
  */
-// Create diamond geometry using OctahedronGeometry
-const diamond = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.5, 0),
-    material
+// Create pyramid geometry using ConeGeometry
+const pyramid = new THREE.Mesh(
+    new THREE.ConeGeometry(0.5, 1, 4),
+    new THREE.MeshStandardMaterial({ color: 0xffff00 })
 )
-diamond.castShadow = true
+pyramid.castShadow = true
 
 const plane = new THREE.Mesh(
     new THREE.PlaneGeometry(5, 5),
-    material
+    new THREE.MeshStandardMaterial({ color: 0xffffff })
 )
 plane.rotation.x = - Math.PI * 0.5
 plane.position.y = - 0.5
 plane.receiveShadow = true
 
-scene.add(diamond, plane)
+scene.add(pyramid, plane)
 
 /**
  * Shadow Techniques
@@ -107,7 +97,7 @@ const bakedShadow = textureLoader.load('/textures/bakedShadow.jpg')
 const simpleShadow = textureLoader.load('/textures/simpleShadow.jpg')
 
 // Create fake shadow plane
-const diamondShadow = new THREE.Mesh(
+const pyramidShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(1.5, 1.5),
     new THREE.MeshBasicMaterial({
         color: 0x000000,
@@ -115,96 +105,17 @@ const diamondShadow = new THREE.Mesh(
         alphaMap: simpleShadow
     })
 )
-diamondShadow.rotation.x = -Math.PI * 0.5
-diamondShadow.position.y = plane.position.y + 0.01
-scene.add(diamondShadow)
+pyramidShadow.rotation.x = -Math.PI * 0.5
+pyramidShadow.position.y = plane.position.y + 0.01
+scene.add(pyramidShadow)
 
-// Shadow technique controls
+// Set default shadow technique to dynamic shadows
 const shadowTechniques = {
     dynamic: true,
     baked: false,
     fake: false
 }
 
-// GUI for shadow techniques
-const shadowFolder = gui.addFolder('Shadow Techniques')
-shadowFolder.add(shadowTechniques, 'dynamic').name('Dynamic Shadows').onChange(() => {
-    if (shadowTechniques.dynamic) {
-        // Enable dynamic shadows
-        directionalLight.castShadow = true
-        spotLight.castShadow = true
-        pointLight.castShadow = true
-        renderer.shadowMap.enabled = true
-        
-        // Disable other techniques
-        shadowTechniques.baked = false
-        shadowTechniques.fake = false
-        
-        // Reset plane material
-        plane.material = material
-        diamondShadow.visible = false
-    }
-})
-
-shadowFolder.add(shadowTechniques, 'baked').name('Baked Shadows').onChange(() => {
-    if (shadowTechniques.baked) {
-        // Disable dynamic shadows
-        directionalLight.castShadow = false
-        spotLight.castShadow = false
-        pointLight.castShadow = false
-        renderer.shadowMap.enabled = false
-        
-        // Disable other techniques
-        shadowTechniques.dynamic = false
-        shadowTechniques.fake = false
-        
-        // Apply baked shadow
-        plane.material = new THREE.MeshBasicMaterial({ map: bakedShadow })
-        diamondShadow.visible = false
-    }
-})
-
-shadowFolder.add(shadowTechniques, 'fake').name('Fake Dynamic').onChange(() => {
-    if (shadowTechniques.fake) {
-        // Disable dynamic shadows
-        directionalLight.castShadow = false
-        spotLight.castShadow = false
-        pointLight.castShadow = false
-        renderer.shadowMap.enabled = false
-        
-        // Disable other techniques
-        shadowTechniques.dynamic = false
-        shadowTechniques.baked = false
-        
-        // Reset plane material and show fake shadow
-        plane.material = material
-        diamondShadow.visible = true
-    }
-})
-
-// Shadow optimization controls
-const shadowOptimizationFolder = gui.addFolder('Shadow Optimization')
-shadowOptimizationFolder.add(directionalLight.shadow, 'radius').min(0).max(20).step(0.1).name('Shadow Blur')
-
-const shadowMapTypes = {
-    Basic: THREE.BasicShadowMap,
-    PCF: THREE.PCFShadowMap,
-    PCFSoft: THREE.PCFSoftShadowMap,
-    VSM: THREE.VSMShadowMap
-}
-
-shadowOptimizationFolder.add(shadowMapTypes, 'Basic').name('Basic Shadow Map').onChange(() => {
-    renderer.shadowMap.type = THREE.BasicShadowMap
-})
-shadowOptimizationFolder.add(shadowMapTypes, 'PCF').name('PCF Shadow Map').onChange(() => {
-    renderer.shadowMap.type = THREE.PCFShadowMap
-})
-shadowOptimizationFolder.add(shadowMapTypes, 'PCFSoft').name('PCF Soft Shadow Map').onChange(() => {
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
-})
-shadowOptimizationFolder.add(shadowMapTypes, 'VSM').name('VSM Shadow Map').onChange(() => {
-    renderer.shadowMap.type = THREE.VSMShadowMap
-})
 
 /**
  * Sizes
@@ -271,11 +182,6 @@ const pointLightHelper = new THREE.CameraHelper(pointLight.shadow.camera)
 pointLightHelper.visible = false
 scene.add(pointLightHelper)
 
-// GUI controls for camera helpers
-const helpersFolder = gui.addFolder('Camera Helpers')
-helpersFolder.add(directionalLightHelper, 'visible').name('Directional Light Helper')
-helpersFolder.add(spotLightHelper, 'visible').name('Spot Light Helper')
-helpersFolder.add(pointLightHelper, 'visible').name('Point Light Helper')
 
 /**
  * Animate
@@ -286,15 +192,15 @@ const tick = () =>
 {
     const elapsedTime = clock.getElapsedTime()
 
-    // Animate diamond and fake shadow (only when fake dynamic shadows are enabled)
+    // Animate pyramid and fake shadow (only when fake dynamic shadows are enabled)
     if (shadowTechniques.fake) {
-        diamond.position.x = Math.cos(elapsedTime) * 1.5
-        diamond.position.z = Math.sin(elapsedTime) * 1.5
-        diamond.position.y = Math.abs(Math.sin(elapsedTime * 3))
+        pyramid.position.x = Math.cos(elapsedTime) * 1.5
+        pyramid.position.z = Math.sin(elapsedTime) * 1.5
+        pyramid.position.y = Math.abs(Math.sin(elapsedTime * 3))
 
-        diamondShadow.position.x = diamond.position.x
-        diamondShadow.position.z = diamond.position.z
-        diamondShadow.material.opacity = (1 - diamond.position.y) * 0.3
+        pyramidShadow.position.x = pyramid.position.x
+        pyramidShadow.position.z = pyramid.position.z
+        pyramidShadow.material.opacity = (1 - pyramid.position.y) * 0.3
     }
 
     // Update controls
